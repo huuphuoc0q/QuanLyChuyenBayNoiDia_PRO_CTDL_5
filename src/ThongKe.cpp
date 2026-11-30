@@ -7,7 +7,7 @@ void displayKH(const std::vector<Ve>& dsVe_, const std::string& maCB) {
     std::string enter; 
     UI_Menu::printTitle("DANH SÁCH KHÁCH HÀNG CHUYẾN BAY " + maCB); 
     UI_Menu::printTableDSKH(dsVe_); 
-    if (!(UI_Menu::inputPrint_("Nhap phim bat ki/ ESC de thoat", enter))) return; 
+    if (!(UI_Menu::inputPrint_("Nhấn phím bất kỳ / ESC để thoát", enter))) return;
 }
 
 void ThongKe::displayKHChuyenBay(Tree<ChuyenBay>& dsChuyenBay_, int sizeDSChuyenBay_){
@@ -25,6 +25,7 @@ void ThongKe::displayKHChuyenBay(Tree<ChuyenBay>& dsChuyenBay_, int sizeDSChuyen
         Node<ChuyenBay>* res_ = dsChuyenBay_.search(resCB_);
 
         if(res_ == nullptr) {
+            UI_Menu::clearLastInput();
             UI_Menu::showPopup("Chuyến bay không tồn tại. Vui lòng nhập lại!", UI_Menu::POPUP_WARNING);
             continue; 
         }
@@ -32,6 +33,7 @@ void ThongKe::displayKHChuyenBay(Tree<ChuyenBay>& dsChuyenBay_, int sizeDSChuyen
         
         switch (resCB_.getStatus()){
             case 0: 
+                UI_Menu::clearLastInput();
                 UI_Menu::showPopup("Chuyến bay đã bị huỷ, chưa có dữ liệu khách hàng!", UI_Menu::POPUP_WARNING);
                 break;
             case 1:
@@ -39,10 +41,12 @@ void ThongKe::displayKHChuyenBay(Tree<ChuyenBay>& dsChuyenBay_, int sizeDSChuyen
             case 3: {
                 const std::vector<Ve> dsVe_ = resCB_.getDSVe();
                 if(dsVe_.empty()) {
+                    UI_Menu::clearLastInput();
                     UI_Menu::showPopup("Chuyến bay chưa có khách hàng!", UI_Menu::POPUP_WARNING);
                     break; 
                 }
-                std::cout<<"Danh sach khach hang cua chuyen bay co ma "<<resCB_.getMaCB()<<" la "<<std::endl;
+                std::cout << "Danh sách khách hàng của chuyến bay có mã "
+                          << resCB_.getMaCB() << " là:\n";
                 displayKH(dsVe_, maCB_enter);
                 break;
             }
@@ -65,12 +69,14 @@ void ThongKe::displayDSGheTrong(Tree<ChuyenBay>& dsChuyenBay_, int sizeDSChuyenB
         Node<ChuyenBay>* res_ = dsChuyenBay_.search(resCB_);
 
         if(res_ == nullptr) {
+            UI_Menu::clearLastInput();
             UI_Menu::showPopup("Chuyến bay không tồn tại. Vui lòng nhập lại!", UI_Menu::POPUP_WARNING);
             continue; 
         }
 
         resCB_ = res_->data_;
         if(resCB_.getStatus() != 1) {
+            UI_Menu::clearLastInput();
             UI_Menu::showPopup("Chuyến bay " + resCB_.getMaCB() + " đã bị huỷ, hết vé hoặc đã hoàn tất!", UI_Menu::POPUP_WARNING);
             continue;
         }
@@ -85,7 +91,7 @@ void ThongKe::displaySLChuyenBay(MayBay* dsMayBay_, int sizeDSMayBay_, std::vect
         std::system("cls"); 
         UI_Menu::printTitle("SỐ LƯỢNG CHUYẾN BAY CỦA MÁY BAY"); 
         UI_Menu::printTableDSMB(dsMayBay_, sizeDSMayBay_, dsCB_);
-        if (!(UI_Menu::inputPrint_("Nhấn phím bất kì/ ESC để thoát!", userInput))) return; 
+        if (!(UI_Menu::inputPrint_("Nhấn phím bất kỳ / ESC để thoát!", userInput))) return;
         return;
     }
 }

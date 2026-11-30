@@ -16,7 +16,6 @@
 #include <cstdlib>
 #include <windows.h>
 #include <queue>
-#include <ctime>
 #include <iomanip>
 #include <limits>
 
@@ -44,7 +43,7 @@ void hienThiDSChuyenBay(Tree<ChuyenBay>& dsChuyenBay, int& sizeDSChuyenBay) {
     std::system("cls"); 
     UI_Menu::printTitle("THÔNG TIN DANH SÁCH CHUYẾN BAY");
     UI_Menu::printTableDSCB(dsChuyenBay); 
-    if (!UI_Menu::inputPrint_("Nhập kí tự bất kì/ ấn ESC để thoát", q, false)) return; 
+    if (!UI_Menu::inputPrint_("Nhập ký tự bất kỳ / nhấn ESC để thoát", q, false)) return;
 }
 
 void datVe(int& idx_, MayBay* dsMayBay,int& sizeDSMayBay, Tree<ChuyenBay>& dsChuyenBay, int& sizeDSChuyenBay, LinkedList<Ve>& tmpDSVe_) {
@@ -62,8 +61,7 @@ void datVe(int& idx_, MayBay* dsMayBay,int& sizeDSMayBay, Tree<ChuyenBay>& dsChu
 
         //chon chuyen bay
         while(true) {
-            if(!(UI_Menu::inputPrint_("Mã chuyến bay cần đặt (Nhập ESC để thoát)", enter_maCB))) return;
-            if(enter_maCB == "0") return;
+            if(!(UI_Menu::inputPrint_("Mã chuyến bay cần đặt (Nhập ESC để thoát), ví dụ VNxxx", enter_maCB))) return;
             for(int i = 0; i<sizeDSChuyenBay; i++){
                 if(Validation::toUpperCase(enter_maCB) == dsCB_[i]->getMaCB()) {
                     numCB = i;
@@ -71,6 +69,7 @@ void datVe(int& idx_, MayBay* dsMayBay,int& sizeDSMayBay, Tree<ChuyenBay>& dsChu
                 }
             }
             if (numCB == -1) {
+                UI_Menu::clearLastInput();
                 UI_Menu::showPopup("Không tồn tại chuyến bay. Vui lòng nhập lại.", UI_Menu::POPUP_WARNING);
                 continue;
             }
@@ -78,6 +77,7 @@ void datVe(int& idx_, MayBay* dsMayBay,int& sizeDSMayBay, Tree<ChuyenBay>& dsChu
 
             tmpStatusCB = dsCB_[numCB]->getStatus();
             if(tmpStatusCB == 1) break;
+            UI_Menu::clearLastInput();
             switch(tmpStatusCB) {
                 case 0: {
                     UI_Menu::showPopup("Chuyến bay đã bị huỷ. Vui lòng chọn chuyến bay khác.", UI_Menu::POPUP_WARNING);
@@ -111,10 +111,12 @@ void datVe(int& idx_, MayBay* dsMayBay,int& sizeDSMayBay, Tree<ChuyenBay>& dsChu
 
         while(Validation::empty(nameKH_)){
             if(!(UI_Menu::inputPrint_("Nhập họ và tên", nameKH_))) return;
+            if (Validation::empty(nameKH_)) UI_Menu::clearLastInput();
         }
         while(Validation::empty(cmndKH_) || !Validation::validCMND(cmndKH_)){
             if(!(UI_Menu::inputPrint_("Nhập số căn cước công dân", cmndKH_))) return;
             if (!(Validation::validCMND(cmndKH_))) {
+                UI_Menu::clearLastInput();
                 UI_Menu::showPopup("CMND/CCCD phải đủ 12 ký tự và chỉ gồm chữ số.", UI_Menu::POPUP_WARNING);
             }
         }
@@ -192,10 +194,12 @@ void xuLyDatVe(LinkedList<Ve>& tmpDSVe_, std::vector<Ve>& dsVe_){
                 }
             }
             if (!found) {
+                UI_Menu::clearLastInput();
                 UI_Menu::showPopup("Không tìm thấy mã vé trong danh sách chờ duyệt.", UI_Menu::POPUP_WARNING);
                 continue;
             }
             if (!tmpDSVe_.removeVe(selectedTicket)) {
+                UI_Menu::clearLastInput();
                 UI_Menu::showPopup("Không thể lấy vé khỏi danh sách chờ duyệt.", UI_Menu::POPUP_FAILURE);
                 continue;
             }
@@ -268,11 +272,13 @@ void xuLyTraVe(std::vector<Ve>& dsVe_){
                 q = i; 
         
         if(q == -1) {
+            UI_Menu::clearLastInput();
             UI_Menu::showPopup("Mã vé không hợp lệ!", UI_Menu::POPUP_WARNING);
         }
         else{ 
             ChuyenBay* tmp = dsVe_[q].getCB();
             if (tmp->getStatus() == 3) {
+                UI_Menu::clearLastInput();
                 UI_Menu::showPopup("Chuyến bay đã hoàn tất. Không thể trả vé!", false);
             }
             else {
@@ -307,7 +313,10 @@ void thongKe(Tree<ChuyenBay>& dsChuyenBay_, int sizeDSChuyenBay_, MayBay* dsMayB
         if( userInput == "1") ThongKe::displayKHChuyenBay(dsChuyenBay_, sizeDSChuyenBay_);
         else if( userInput == "2") ThongKe::displayDSGheTrong(dsChuyenBay_, sizeDSChuyenBay_); 
         else if( userInput == "3") ThongKe::displaySLChuyenBay(dsMayBay_, sizeDSMayBay_, dsCB_, sizeDSChuyenBay_);
-        else return; 
+        else {
+            UI_Menu::clearLastInput();
+            UI_Menu::showPopup("Giá trị không hợp lệ", UI_Menu::POPUP_WARNING);
+        }
     }
 }
 
@@ -324,9 +333,11 @@ void quanLy(LinkedList<Ve>& tmpDSVe_, std::vector<Ve>& dsVe_, Tree<ChuyenBay>& d
         UI_Menu::printTitle("QUẢN LÝ HỆ THỐNG"); 
         while(Validation::empty(user_enter)) {
             if (!UI_Menu::inputPrint_("Nhập tài khoản", user_enter)) return;
+            if (Validation::empty(user_enter)) UI_Menu::clearLastInput();
         }
         while(Validation::empty(pass_enter)) {
             if (!UI_Menu::inputPrint_("Nhập mật khẩu", pass_enter, true)) return;
+            if (Validation::empty(pass_enter)) UI_Menu::clearLastInput();
         }
         if (user_enter == user && pass_enter == pass){
             UI_Menu::showPopup("Đăng nhập thành công!", true);
@@ -335,9 +346,11 @@ void quanLy(LinkedList<Ve>& tmpDSVe_, std::vector<Ve>& dsVe_, Tree<ChuyenBay>& d
         else {
             cnt--; 
             if(cnt == 0) {
+                UI_Menu::clearLastInput(2);
                 UI_Menu::showPopup("Bạn đã nhập sai quá 3 lần!", false);
                 return; 
             }
+            UI_Menu::clearLastInput(2);
             UI_Menu::showPopup("Sai tài khoản hoặc mật khẩu!", false);
             user_enter.clear();
             pass_enter.clear();
@@ -353,14 +366,16 @@ void quanLy(LinkedList<Ve>& tmpDSVe_, std::vector<Ve>& dsVe_, Tree<ChuyenBay>& d
         if (q == "1") xuLyDatVe(tmpDSVe_, dsVe_);
         else if( q == "2") xuLyTraVe(dsVe_); 
         else if ( q == "3") thongKe(dsChuyenBay_, sizeDSChuyenBay_, dsMayBay_, sizeDSMayBay_); 
-        else return; 
+        else {
+            UI_Menu::clearLastInput();
+            UI_Menu::showPopup("Giá trị không hợp lệ", UI_Menu::POPUP_WARNING);
+        }
     };
 }
 
 int main(){
 
     SetConsoleOutputCP(65001);
-    srand(time(0));
     MayBay* dsMayBay = new MayBay[100];
     Tree<ChuyenBay> dsChuyenBay; 
     std::vector<Ve> dsVe_; 
@@ -378,16 +393,17 @@ int main(){
         std::system("cls");
         UI_Menu::printHeader(); 
         UI_Menu::printOption("MENU CHỨC NĂNG", optMenuChinh_);
-        // cnt++; 
         if(!UI_Menu::inputPrint_("Bạn chọn (Nhập ESC để thoát chương trình)", q, false)) break;
 
         if( q == "1") hienThiDSChuyenBay(dsChuyenBay, sizeDSChuyenBay_); 
         else if ( q == "2") datVe(cnt, dsMayBay, sizeDSMayBay_, dsChuyenBay, sizeDSChuyenBay_, tmpDSVe_);
         else if ( q == "3") quanLy(tmpDSVe_, dsVe_, dsChuyenBay, sizeDSChuyenBay_, dsMayBay, sizeDSMayBay_); 
-        else break; 
+        else {
+            UI_Menu::clearLastInput();
+            UI_Menu::showPopup("Giá trị không hợp lệ", UI_Menu::POPUP_WARNING);
+        }
     }
 
-    FileStore::cleanVe(dsVe_); 
     delete[] dsMayBay; 
     return 0; 
 }

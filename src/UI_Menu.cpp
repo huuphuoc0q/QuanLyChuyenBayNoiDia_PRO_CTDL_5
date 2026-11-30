@@ -5,6 +5,9 @@
 const INT SIZE_KHUNG = 150; 
 const std::string MENU_COLOR = "\033[38;5;154m";
 const std::string MAU_RESET = "\033[38;5;231m";
+UI_Menu::InputRegion UI_Menu::lastInput_ = {{0, 0}, {0, 0}, 0, false};
+UI_Menu::InputRegion UI_Menu::previousInput_ = {{0, 0}, {0, 0}, 0, false};
+
 namespace {
 std::size_t displayWidth(const std::string& text) {
     std::size_t width = 0;
@@ -27,9 +30,31 @@ size_t utf8Length(const std::string& str) {
 }
 
 std::string padRightUTF8(const std::string& str, size_t width) {
-    size_t realLen = utf8Length(str);
-    if (realLen >= width) return str;
-    return str + std::string(width - realLen, ' ');
+    std::string result;
+    std::size_t charCount = 0;
+    for (std::size_t i = 0; i < str.size() && charCount < width; ++charCount) {
+        const unsigned char firstByte = static_cast<unsigned char>(str[i]);
+        std::size_t charSize = 1;
+        if ((firstByte & 0xF8) == 0xF0) charSize = 4;
+        else if ((firstByte & 0xF0) == 0xE0) charSize = 3;
+        else if ((firstByte & 0xE0) == 0xC0) charSize = 2;
+        if (i + charSize > str.size()) charSize = 1;
+        result.append(str, i, charSize);
+        i += charSize;
+    }
+    if (charCount < width) {
+        result.append(width - charCount, ' ');
+    }
+    return result;
+}
+
+std::string padCenterUTF8(const std::string& str, size_t width) {
+    const std::size_t textWidth = std::min(utf8Length(str), width);
+    const std::size_t leftPadding = (width - textWidth) / 2;
+    const std::size_t rightPadding = width - textWidth - leftPadding;
+    return std::string(leftPadding, ' ') +
+           padRightUTF8(str, textWidth) +
+           std::string(rightPadding, ' ');
 }
 
 std::string centeredPadding(const std::string& text, int width) {
@@ -116,6 +141,211 @@ void UI_Menu::hideCursor() {
 
 void UI_Menu::clearScreen() {
     system("cls");
+}
+
+bool UI_Menu::inputPrint_(const std::string& text, std::string& value, bool hideInput) {
+    value.clear();
+    previousInput_ = lastInput_;
+    lastInput_ = {{0, 0}, {0, 0}, 0, false};
+
+    HANDLE hConsole = GetStdHandle(STD_OUTPUT_HANDLE);
+    HANDLE hConsoleInput = GetStdHandle(STD_INPUT_HANDLE);
+    CONSOLE_SCREEN_BUFFER_INFO screenInfo;
+    std::cout.flush();
+    bool promptPositionValid = GetConsoleScreenBufferInfo(hConsole, &screenInfo) != 0;
+    if (promptPositionValid) {
+        lastInput_.promptStart = screenInfo.dwCursorPosition;
+    } else {
+        std::cerr << "Lỗi nhập liệu: không thể xác định vị trí lời nhắc trong console.\n";
+    }
+
+    setColor(12);
+    std::cout << "| ";
+    setColor(14);
+    std::cout << text << ":" << "\n";
+    setColor(12);
+    std::cout << "| -> ";
+    setColor(7);
+    std::cout.flush();
+
+    if (GetConsoleScreenBufferInfo(hConsole, &screenInfo)) {
+        lastInput_.inputStart = screenInfo.dwCursorPosition;
+        lastInput_.positionValid = promptPositionValid;
+    } else {
+        std::cerr << "Lỗi nhập liệu: không thể xác định vị trí dòng nhập trong console.\n";
+    }
+
+    auto writeWideText = [&](const std::wstring& textToWrite) {
+        DWORD charactersWritten = 0;
+        if (!WriteConsoleW(hConsole, textToWrite.c_str(),
+                           static_cast<DWORD>(textToWrite.size()),
+                           &charactersWritten, nullptr) ||
+            charactersWritten != textToWrite.size()) {
+            std::cerr << "Lỗi nhập liệu: không thể hiển thị ký tự Unicode trong console.\n";
+            return false;
+        }
+        return true;
+    };
+
+    std::wstring wideValue;
+    wchar_t pendingHighSurrogate = 0;
+    while (true) {
+        INPUT_RECORD inputRecord;
+        DWORD eventsRead = 0;
+        if (!ReadConsoleInputW(hConsoleInput, &inputRecord, 1, &eventsRead)) {
+            std::cerr << "Lỗi nhập liệu: không thể đọc sự kiện bàn phím trong console.\n";
+            return false;
+        }
+        if (eventsRead == 0 || inputRecord.EventType != KEY_EVENT) continue;
+
+        const KEY_EVENT_RECORD& keyEvent = inputRecord.Event.KeyEvent;
+        if (!keyEvent.bKeyDown) continue;
+
+        if (keyEvent.wVirtualKeyCode == VK_ESCAPE) {
+            std::cout << '\n';
+            return false;
+        }
+
+        if (keyEvent.wVirtualKeyCode == VK_RETURN) {
+            if (!wideValue.empty()) {
+                const int utf8Length = WideCharToMultiByte(
+                    CP_UTF8, 0, wideValue.c_str(),
+                    static_cast<int>(wideValue.size()), nullptr, 0, nullptr, nullptr);
+                if (utf8Length <= 0) {
+                    std::cerr << "Lỗi nhập liệu: không thể chuyển tên Unicode sang UTF-8.\n";
+                    return false;
+                }
+
+                value.resize(static_cast<std::size_t>(utf8Length));
+                if (WideCharToMultiByte(
+                        CP_UTF8, 0, wideValue.c_str(),
+                        static_cast<int>(wideValue.size()), &value[0], utf8Length,
+                        nullptr, nullptr) != utf8Length) {
+                    std::cerr << "Lỗi nhập liệu: không thể chuyển tên Unicode sang UTF-8.\n";
+                    value.clear();
+                    return false;
+                }
+            }
+            std::cout << '\n';
+            return true;
+        }
+
+        if (keyEvent.wVirtualKeyCode == VK_BACK) {
+            if (pendingHighSurrogate != 0) {
+                pendingHighSurrogate = 0;
+            } else if (!wideValue.empty()) {
+                std::size_t removeCount = 1;
+                const wchar_t lastCharacter = wideValue.back();
+                if (lastCharacter >= 0xDC00 && lastCharacter <= 0xDFFF &&
+                    wideValue.size() > 1 &&
+                    wideValue[wideValue.size() - 2] >= 0xD800 &&
+                    wideValue[wideValue.size() - 2] <= 0xDBFF) {
+                    removeCount = 2;
+                }
+                wideValue.erase(wideValue.size() - removeCount);
+                --lastInput_.length;
+                if (!writeWideText(L"\b \b")) return false;
+            }
+            continue;
+        }
+
+        const wchar_t character = keyEvent.uChar.UnicodeChar;
+        if (character >= 0xD800 && character <= 0xDBFF) {
+            pendingHighSurrogate = character;
+            continue;
+        }
+        if (character >= 0xDC00 && character <= 0xDFFF) {
+            if (pendingHighSurrogate == 0) continue;
+            wideValue.push_back(pendingHighSurrogate);
+            wideValue.push_back(character);
+            pendingHighSurrogate = 0;
+            ++lastInput_.length;
+            if (!writeWideText(hideInput ? std::wstring(1, L'*') :
+                               std::wstring{wideValue[wideValue.size() - 2],
+                                            wideValue.back()})) {
+                return false;
+            }
+            continue;
+        }
+
+        pendingHighSurrogate = 0;
+        if (character < 32 || character == 127) continue;
+
+        wideValue.push_back(character);
+        ++lastInput_.length;
+        if (!writeWideText(hideInput ? std::wstring(1, L'*')
+                                     : std::wstring(1, character))) {
+            return false;
+        }
+    }
+}
+
+void UI_Menu::clearLastInput(int count) {
+    if (count < 1) return;
+    if (count > 2) count = 2;
+    HANDLE hConsole = GetStdHandle(STD_OUTPUT_HANDLE);
+    std::cout.flush();
+    CONSOLE_SCREEN_BUFFER_INFO screenInfo;
+    if (!GetConsoleScreenBufferInfo(hConsole, &screenInfo)) {
+        std::cerr << "Lỗi nhập liệu: không thể đọc kích thước màn hình console.\n";
+        return;
+    }
+
+    int currentRow = screenInfo.dwCursorPosition.Y;
+    COORD cursorPosition = {0, 0};
+    bool cursorPositionValid = false;
+
+    for (int i = 0; i < count; ++i) {
+        InputRegion& region = i == 0 ? lastInput_ : previousInput_;
+        if (!region.positionValid) continue;
+
+        const SHORT width = screenInfo.dwSize.X;
+        const int inputRows = std::max(
+            1, (region.inputStart.X + region.length + width - 1) / width);
+        const int inputStartRow = currentRow - inputRows;
+        const int promptRow = inputStartRow - 1;
+        if (promptRow < 0) {
+            std::cerr << "Lỗi nhập liệu: không thể xác định các dòng cần xóa.\n";
+            return;
+        }
+
+        DWORD charactersWritten = 0;
+        COORD titleStart = {
+            static_cast<SHORT>(region.promptStart.X + 1),
+            static_cast<SHORT>(promptRow)
+        };
+        const DWORD titleLength = static_cast<DWORD>(width - titleStart.X);
+        if (titleLength > 0 &&
+            !FillConsoleOutputCharacterA(
+                hConsole, ' ', titleLength, titleStart, &charactersWritten)) {
+            std::cerr << "Lỗi nhập liệu: không thể xóa lời nhắc vừa hiển thị.\n";
+            return;
+        }
+
+        for (int row = 0; row < inputRows; ++row) {
+            COORD rowStart = {
+                1,
+                static_cast<SHORT>(inputStartRow + row)
+            };
+            if (rowStart.Y >= screenInfo.dwSize.Y) break;
+            const DWORD rowLength = static_cast<DWORD>(width - rowStart.X);
+            if (!FillConsoleOutputCharacterA(
+                    hConsole, ' ', rowLength, rowStart, &charactersWritten)) {
+                std::cerr << "Lỗi nhập liệu: không thể xóa dòng dữ liệu vừa nhập.\n";
+                return;
+            }
+        }
+
+        region.positionValid = false;
+        cursorPosition = {region.promptStart.X, static_cast<SHORT>(promptRow)};
+        cursorPositionValid = true;
+        currentRow = promptRow;
+    }
+
+    if (cursorPositionValid &&
+        !SetConsoleCursorPosition(hConsole, cursorPosition)) {
+        std::cerr << "Lỗi nhập liệu: không thể khôi phục vị trí con trỏ console.\n";
+    }
 }
 
 void UI_Menu::showCursor() {
@@ -268,12 +498,12 @@ void UI_Menu::printTableDSCB(Tree<ChuyenBay>& dsChuyenBay){
               << repeatStr("─", wDSVe) << "┐\n";
 
     std::cout << std::string(pad, ' ')
-              << "│ " << std::left << std::setw(wStt - 1) << "STT"
-              << "│ " << std::setw(wMa + 2) << "Mã chuyến bay"
-              << "│ " << std::setw(wNgay + 3) << "Ngày khởi hành"
-              << "│ " << std::setw(wSanBay + 3) << "Sân bay đến"
-              << "│ " << std::setw(wTrangThai + 2) << "Trạng thái"
-              << "│ " << std::setw(wDSVe + 1) << "Danh sách vé"
+              << "│ " << padRightUTF8("STT", wStt - 1)
+              << "│ " << padRightUTF8("Mã chuyến bay", wMa - 1)
+              << "│ " << padRightUTF8("Ngày khởi hành", wNgay - 1)
+              << "│ " << padRightUTF8("Sân bay đến", wSanBay - 1)
+              << "│ " << padRightUTF8("Trạng thái", wTrangThai - 1)
+              << "│ " << padRightUTF8("Danh sách vé", wDSVe - 1)
               << "│\n";
               
 
@@ -333,32 +563,32 @@ void UI_Menu::printTableDSCB(Tree<ChuyenBay>& dsChuyenBay){
         std::string textStatus_ = "";
         switch(cb->getStatus()){
             case 0: 
-                textStatus_ = "Huy chuyen";
+                textStatus_ = "Đã hủy";
                 break;
             case 1:
-                textStatus_ = "Con ve";
+                textStatus_ = "Còn vé";
                 break;
             case 2: 
-                textStatus_ = "Het ve";
+                textStatus_ = "Hết vé";
                 break;
             case 3:
-                textStatus_ = "Hoan tat";
+                textStatus_ = "Hoàn tất";
                 break;
             default: 
                 break;
         }
         std::string colorCode = "\033[0m"; 
 
-        if (textStatus_ == "Huy chuyen") {
+        if (textStatus_ == "Đã hủy") {
             colorCode = "\033[41;37m"; // Nền Đỏ, chữ Trắng
-        } else if (textStatus_ == "Con ve") {
+        } else if (textStatus_ == "Còn vé") {
             colorCode = "\033[42;30m"; // Nền Xanh lá, chữ Đen
-        } else if (textStatus_ == "Het ve") {
+        } else if (textStatus_ == "Hết vé") {
             colorCode = "\033[43;30m"; // Nền Vàng, chữ Đen
-        } else if (textStatus_ == "Hoan tat") {
+        } else if (textStatus_ == "Hoàn tất") {
             colorCode = "\033[44;37m"; // Nền Xanh dương, chữ Trắng
         }
-        std::cout << colorCode << std::setw(wTrangThai) << textStatus_;
+        std::cout << colorCode << padCenterUTF8(textStatus_, wTrangThai);
 
         const std::vector<Ve> dsVe = cb->getDSVe();
         std::string dsVe_Str = "";
@@ -405,11 +635,11 @@ void UI_Menu::printTable(const std::vector<ChuyenBay*>& danhSach) {
               << repeatStr("─", wTrangThai) << "┐\n";
 
     std::cout << std::string(pad, ' ')
-              << "│ " << std::left << std::setw(wStt - 1) << "STT"
-              << "│ " << std::setw(wMa + 2) << "Mã chuyến bay"
-              << "│ " << std::setw(wNgay + 3) << "Ngày khởi hành"
-              << "│ " << std::setw(wSanBay + 3) << "Sân bay đến"
-              << "│ " << std::setw(wTrangThai + 2) << "Trạng thái"
+              << "│ " << padRightUTF8("STT", wStt - 1)
+              << "│ " << padRightUTF8("Mã chuyến bay", wMa - 1)
+              << "│ " << padRightUTF8("Ngày khởi hành", wNgay - 1)
+              << "│ " << padRightUTF8("Sân bay đến", wSanBay - 1)
+              << "│ " << padRightUTF8("Trạng thái", wTrangThai - 1)
               << "│\n";
 
     setColor(11);
@@ -449,7 +679,7 @@ void UI_Menu::printTable(const std::vector<ChuyenBay*>& danhSach) {
         inLine(" ", wMa - 1, "", cb->getMaCB());
 
         setColor(11); std::cout << "│ ";
-        setColor(15); std::cout << std::setw(wNgay - 1) << cb->getNgayKH();
+        setColor(15); std::cout << padRightUTF8(cb->getNgayKH(), wNgay - 1);
         
         setColor(11); std::cout << "│ ";
         setColor(15);
@@ -460,32 +690,32 @@ void UI_Menu::printTable(const std::vector<ChuyenBay*>& danhSach) {
         std::string textStatus_ = "";
         switch(cb->getStatus()){
             case 0: 
-                textStatus_ = "Huy chuyen";
+                textStatus_ = "Đã hủy";
                 break;
             case 1:
-                textStatus_ = "Con ve";
+                textStatus_ = "Còn vé";
                 break;
             case 2: 
-                textStatus_ = "Het ve";
+                textStatus_ = "Hết vé";
                 break;
             case 3:
-                textStatus_ = "Hoan tat";
+                textStatus_ = "Hoàn tất";
                 break;
             default: 
                 break;
         }
         std::string colorCode = "\033[0m"; 
 
-        if (textStatus_ == "Huy chuyen") {
+        if (textStatus_ == "Đã hủy") {
             colorCode = "\033[41;37m"; // Nền Đỏ, chữ Trắng
-        } else if (textStatus_ == "Con ve") {
+        } else if (textStatus_ == "Còn vé") {
             colorCode = "\033[42;30m"; // Nền Xanh lá, chữ Đen
-        } else if (textStatus_ == "Het ve") {
+        } else if (textStatus_ == "Hết vé") {
             colorCode = "\033[43;30m"; // Nền Vàng, chữ Đen
-        } else if (textStatus_ == "Hoan tat") {
+        } else if (textStatus_ == "Hoàn tất") {
             colorCode = "\033[44;37m"; // Nền Xanh dương, chữ Trắng
         }
-        std::cout << colorCode << std::setw(wTrangThai) << textStatus_;
+        std::cout << colorCode << padCenterUTF8(textStatus_, wTrangThai);
         setColor(11); std::cout << "│\n";
     }
     std::cout<<std::string(pad, ' '); 
@@ -798,12 +1028,12 @@ void UI_Menu::printTableVe(const std::vector<Ve>& dsVe) {
               << repeatStr("─", wCMND) << "┐\n";
     
     std::cout << std::string(pad, ' ')
-            << "│ " << std::left << std::setw(wSTT - 1) << "STT"
-            << "│ " << std::left << std::setw(wMa + 1) << "Mã vé"
-            << "│ " << std::setw(wMaCB + 2) << "Mã chuyến bay"
-            << "│ " << std::setw(wSoGhe + 3) << "Số ghế"
-            << "│ " << std::setw(wKH + 1) << "Khách hàng"
-            << "│ " << std::setw(wCMND + 1) << "Số CCCD"
+            << "│ " << padRightUTF8("STT", wSTT - 1)
+            << "│ " << padRightUTF8("Mã vé", wMa - 1)
+            << "│ " << padRightUTF8("Mã chuyến bay", wMaCB - 1)
+            << "│ " << padRightUTF8("Số ghế", wSoGhe - 1)
+            << "│ " << padRightUTF8("Khách hàng", wKH - 1)
+            << "│ " << padRightUTF8("Số CCCD", wCMND - 1)
             << "│\n";
 
     setColor(11);
@@ -821,24 +1051,26 @@ void UI_Menu::printTableVe(const std::vector<Ve>& dsVe) {
         std::cout<<std::string(pad, ' ');
 
         setColor(11); std::cout << "│ ";
-        std::cout << MAU_RESET << std::left << std::setw(wSTT - 1) << cnt+1;
+        std::cout << MAU_RESET << padRightUTF8(std::to_string(cnt + 1), wSTT - 1);
         
         setColor(11); std::cout << "│ ";
-        std::cout << MAU_RESET<< std::setw(wMa - 1) << Ve.getMaVe();
+        std::cout << MAU_RESET << padRightUTF8(Ve.getMaVe(), wMa - 1);
         
         setColor(11); std::cout << "│ ";
-        std::cout << MAU_RESET<< std::setw(wMaCB - 1) << Ve.getMaCB();
+        std::cout << MAU_RESET << padRightUTF8(Ve.getMaCB(), wMaCB - 1);
 
         setColor(11); std::cout << "│ ";
         std::string soGhe = std::to_string(Ve.getSoGhe() + 1);
         if (Ve.getSoGhe() < 10) soGhe = "0" + soGhe;
-        std::cout << MAU_RESET<< std::setw(wSoGhe - 1) << soGhe;
+        std::cout << MAU_RESET << padRightUTF8(soGhe, wSoGhe - 1);
 
         setColor(11); std::cout << "│ ";
-        std::cout << MAU_RESET<< std::setw(wKH - 1) << Ve.getKhachHang().getName();
+        std::cout << MAU_RESET
+                  << padRightUTF8(Ve.getKhachHang().getName(), wKH - 1);
 
         setColor(11); std::cout << "│ ";
-        std::cout << MAU_RESET<< std::setw(wCMND - 1) << Ve.getKhachHang().getCmnd();
+        std::cout << MAU_RESET
+                  << padRightUTF8(Ve.getKhachHang().getCmnd(), wCMND - 1);
 
         setColor(11); std::cout << "│\n";
         ++cnt;

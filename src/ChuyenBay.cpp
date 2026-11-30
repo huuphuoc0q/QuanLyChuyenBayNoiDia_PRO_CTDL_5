@@ -63,11 +63,11 @@ void ChuyenBay::setStatus(int newStatus_){
 
 //Ham xu ly
 void ChuyenBay::xuat() const { 
-    std::cout<<"Thong tin chuyen bay "<<maChuyenBay_<<std::endl; 
-    std::cout<<"So hieu May Bay: "<<soHieuMayBay_<<std::endl; 
-    std::cout<<"Ngay khoi hanh: "<<ngayKhoiHanh_<<std::endl; 
-    std::cout<<"San Bay Den: "<<sanBayDen_<<std::endl; 
-    std::cout<<"Trang thai: "<<trangThai_<<std::endl; 
+    std::cout << "Thông tin chuyến bay " << maChuyenBay_ << std::endl;
+    std::cout << "Số hiệu máy bay: " << soHieuMayBay_ << std::endl;
+    std::cout << "Ngày khởi hành: " << ngayKhoiHanh_ << std::endl;
+    std::cout << "Sân bay đến: " << sanBayDen_ << std::endl;
+    std::cout << "Trạng thái: " << trangThai_ << std::endl;
     std::cout<<"------------------------------------"<<std::endl; 
 }
 
@@ -128,29 +128,29 @@ std::ostream& operator<<(std::ostream& os, const ChuyenBay& cb) {
     std::string textStatus_ = "";
     switch(cb.trangThai_){
         case 0: 
-            textStatus_ = "Huy chuyen";
+            textStatus_ = "Đã hủy";
             break;
         case 1:
-            textStatus_ = "Con ve";
+            textStatus_ = "Còn vé";
             break;
         case 2: 
-            textStatus_ = "Het ve";
+            textStatus_ = "Hết vé";
             break;
         case 3:
-            textStatus_ = "Hoan tat";
+            textStatus_ = "Hoàn tất";
             break;
         default: 
             break;
     }
     std::string colorCode = "\033[0m"; // Mặc định reset
 
-    if (textStatus_ == "Huy chuyen") {
+    if (textStatus_ == "Đã hủy") {
         colorCode = "\033[41;37m"; // Nền Đỏ, chữ Trắng
-    } else if (textStatus_ == "Con ve") {
+    } else if (textStatus_ == "Còn vé") {
         colorCode = "\033[42;30m"; // Nền Xanh lá, chữ Đen
-    } else if (textStatus_ == "Het ve") {
+    } else if (textStatus_ == "Hết vé") {
         colorCode = "\033[43;30m"; // Nền Vàng, chữ Đen
-    } else if (textStatus_ == "Hoan tat") {
+    } else if (textStatus_ == "Hoàn tất") {
         colorCode = "\033[44;37m"; // Nền Xanh dương, chữ Trắng
     }
 
@@ -159,6 +159,15 @@ std::ostream& operator<<(std::ostream& os, const ChuyenBay& cb) {
     for(auto i: cb.dsVe_){
         textDSVe_ += (i.getMaVe() + " "); 
     }
+    std::size_t statusLength = 0;
+    for (unsigned char character : textStatus_) {
+        if ((character & 0xC0) != 0x80) ++statusLength;
+    }
+    const std::size_t statusWidth = 14;
+    const std::size_t leftPadding =
+        statusLength < statusWidth ? (statusWidth - statusLength) / 2 : 0;
+    const std::size_t rightPadding =
+        statusLength < statusWidth ? statusWidth - statusLength - leftPadding : 0;
 
     // 2. Chèn colorCode ở ĐẦU và resetCode ở CUỐI lệnh in
     os << std::string(8, ' ')
@@ -166,7 +175,8 @@ std::ostream& operator<<(std::ostream& os, const ChuyenBay& cb) {
     << "  " << std::setw(15) << cb.maChuyenBay_
     << "  " << std::setw(21) << cb.ngayKhoiHanh_
     << "  " << std::setw(14) << cb.sanBayDen_
-    << "  " << std::setw(14) << textStatus_
+    << "  " << std::string(leftPadding, ' ') << textStatus_
+    << std::string(rightPadding, ' ')
     << "  " << std::setw(60) << textDSVe_
     << resetCode;
     return os;

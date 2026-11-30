@@ -30,5 +30,6 @@ int KhachHang::getStt() const{
 
 //Ham Xu Ly
 void KhachHang::xuat() const{ 
-    std::cout<<stt_<<" Ho va ten: "<<name_<<" CMND: "<<cmnd_<<std::endl; 
+    std::cout << stt_ << " - Họ và tên: " << name_
+              << " - CCCD: " << cmnd_ << std::endl;
 }

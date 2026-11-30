@@ -1,11 +1,14 @@
 #include "FileStore.h"
+#include "Validation.h"
+
+#include <sstream>
 
 std::vector<KhachHang> dsKhachHang = {
-    KhachHang(1, "Nguyen Minh Quan", "079204001234"),
-    KhachHang(2, "Tran Thi Thanh Thao", "084305005678"),
-    KhachHang(3, "Le Hoang Phuc", "001203009012"),
-    KhachHang(4, "Pham Ngoc Mai Anh", "048304003456"),
-    KhachHang(5, "Vo Quoc Bao", "092202007890")
+    KhachHang(1, "Nguyễn Minh Quân", "079204001234"),
+    KhachHang(2, "Trần Thị Thanh Thảo", "084305005678"),
+    KhachHang(3, "Lê Hoàng Phúc", "001203009012"),
+    KhachHang(4, "Phạm Ngọc Mai Anh", "048304003456"),
+    KhachHang(5, "Võ Quốc Bảo", "092202007890")
 };
 
 void FileStore::loadMayBay(MayBay* dsMayBay, int& sizeDSMayBay) {
@@ -30,7 +33,13 @@ void FileStore::loadChuyenBay(Tree<ChuyenBay>& dsChuyenBay, int& sizeDSChuyenBay
     int st = 0; 
 
     while(fi>>maCB>>soHieu>>ngay>>sanDen>>st) {
-        const int trangThai = rand() % 4;
+        if (st < 0 || st > 3) {
+            std::cerr << "Bỏ qua chuyến bay " << maCB
+                      << " vì trạng thái trong data/ChuyenBay.txt không hợp lệ.\n";
+            continue;
+        }
+
+        const int trangThai = st;
         MayBay* mbCB = nullptr;
         for(int i = 0; i<sizeDSMayBay; i++){
             if(dsMayBay[i].getSoHieu() == soHieu){
@@ -73,17 +82,62 @@ void FileStore::loadChuyenBay(Tree<ChuyenBay>& dsChuyenBay, int& sizeDSChuyenBay
 }
 
 void FileStore::loadKhachHang(std::vector<KhachHang>& dsKhachHang, int& sizeKhachHang) {
-    std::ifstream fi("data/KhachHang.txt"); 
-    sizeKhachHang = 0; 
-    int stt = 0; 
-    std::string cmnd = "";
-    std::string name = "";
-    while(fi>>stt>>name>>cmnd){
-        dsKhachHang.push_back(KhachHang(stt, name, cmnd)); 
-        sizeKhachHang++; 
+    dsKhachHang.clear();
+    sizeKhachHang = 0;
+
+    std::ifstream fi("data/KhachHang.txt");
+    if (!fi.is_open()) {
+        std::cerr << "Không thể mở data/KhachHang.txt để đọc danh sách khách hàng.\n";
+        return;
     }
 
-    fi.close(); 
+    std::string line;
+    int lineNumber = 0;
+    while (std::getline(fi, line)) {
+        ++lineNumber;
+        std::istringstream lineStream(line);
+        int stt;
+        if (!(lineStream >> stt)) {
+            if (line.find_first_not_of(" \t\r") != std::string::npos) {
+                std::cerr << "Bỏ qua dòng " << lineNumber
+                          << " không có số thứ tự hợp lệ trong data/KhachHang.txt.\n";
+            }
+            continue;
+        }
+
+        std::vector<std::string> fields;
+        std::string field;
+        while (lineStream >> field) {
+            fields.push_back(field);
+        }
+
+        std::size_t cmndIndex = fields.size();
+        for (std::size_t i = 0; i < fields.size(); ++i) {
+            if (Validation::validCMND(fields[i])) {
+                cmndIndex = i;
+                break;
+            }
+        }
+
+        if (cmndIndex == fields.size() || cmndIndex == 0) {
+            std::cerr << "Bỏ qua dòng " << lineNumber
+                      << " thiếu tên hoặc CCCD hợp lệ trong data/KhachHang.txt.\n";
+            continue;
+        }
+
+        std::string name;
+        for (std::size_t i = 0; i < cmndIndex; ++i) {
+            if (!name.empty()) name += ' ';
+            name += fields[i];
+        }
+
+        dsKhachHang.push_back(KhachHang(stt, name, fields[cmndIndex]));
+    }
+
+    if (fi.bad()) {
+        std::cerr << "Lỗi khi đọc data/KhachHang.txt.\n";
+    }
+    sizeKhachHang = static_cast<int>(dsKhachHang.size());
 }
 
 void FileStore::luuThongTinKH(const std::vector<Ve>& dsVe_) {

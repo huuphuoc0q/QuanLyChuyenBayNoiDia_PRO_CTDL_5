@@ -35,19 +35,27 @@ ChuyenBay* Ve::getCB() const {
 
 //Xuat xu ly
 void Ve::xuat() const {
-    std::cout<<"Ma ve: "<<maVe_
-    <<" Ma Chuyen Bay: "<<maChuyenBay_
-    <<" So ghe "<<soGhe_ + 1
-    <<" KH: "<<khachHang_.getName()
-    <<" CMND: "<<khachHang_.getCmnd()<<std::endl;
+    std::cout << "Mã vé: " << maVe_
+              << " - Mã chuyến bay: " << maChuyenBay_
+              << " - Số ghế: " << soGhe_ + 1
+              << " - Khách hàng: " << khachHang_.getName()
+              << " - CCCD: " << khachHang_.getCmnd() << std::endl;
 }
 
 std::ostream& operator<<(std::ostream& out, const Ve& p){
+    const std::string name = p.khachHang_.getName();
+    std::size_t nameLength = 0;
+    for (unsigned char character : name) {
+        if ((character & 0xC0) != 0x80) ++nameLength;
+    }
+    const std::size_t nameWidth = 24;
+    const std::size_t namePadding =
+        nameLength < nameWidth ? nameWidth - nameLength : 0;
     out
     << "  " << std::setw(9) << p.maVe_
     << "  " << std::setw(15) << p.maChuyenBay_
     << "  " << std::setw(7) << p.soGhe_ + 1
-    << "  " << std::setw(24) << p.khachHang_.getName()
+    << "  " << std::string(namePadding, ' ') << name
     << "  " << std::setw(13) << p.khachHang_.getCmnd() <<"\n";
     return out; 
 }

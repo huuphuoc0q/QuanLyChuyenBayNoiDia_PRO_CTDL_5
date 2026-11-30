@@ -11,7 +11,7 @@ Dự án được thực hiện trong khuôn khổ đồ án môn **Cấu trúc 
 - Xem danh sách máy bay và chuyến bay.
 - Chọn chuyến bay còn hoạt động.
 - Chọn ghế trống bằng giao diện tương tác.
-- Nhập và chuẩn hóa họ tên, số CCCD/CMND.
+- Nhập và chuẩn hóa họ tên tiếng Việt có dấu; tên được lưu bằng UTF-8 cùng số CCCD.
 - Gửi yêu cầu đặt vé chờ duyệt.
 - Nhấn `ESC` để thoát khỏi bước nhập liệu hoặc quay lại.
 
@@ -87,7 +87,7 @@ Chạy chương trình:
 1. Chọn **Đặt vé** từ menu chính.
 2. Nhập mã chuyến bay.
 3. Chọn một ghế trống.
-4. Nhập họ tên.
+4. Nhập họ tên (hỗ trợ tiếng Việt có dấu).
 5. Nhập CCCD/CMND gồm 12 ký tự và chỉ chứa chữ số.
 6. Vé được đưa vào danh sách chờ duyệt.
 
@@ -120,8 +120,19 @@ data/
 Định dạng dữ liệu quan trọng:
 
 - `MayBay.txt`: `Mã_máy_bay Số_chỗ_ngồi`
-- `ChuyenBay.txt`: `Mã_chuyến_bay Mã_máy_bay Ngày_giờ Sân_bay_đến Trạng_thái`
+- `ChuyenBay.txt`: `Mã_chuyến_bay Mã_máy_bay Ngày_giờ Sân_bay_đến Trạng_thái`, trạng thái là số từ `0` đến `3`.
 - `Admin.txt`: `Tài_khoản Mật_khẩu`
+
+Mã trạng thái chuyến bay:
+
+| Giá trị | Trạng thái |
+|---|---|
+| `0` | Đã hủy |
+| `1` | Còn vé |
+| `2` | Hết vé |
+| `3` | Hoàn tất |
+
+Trạng thái được đọc trực tiếp từ cột cuối của `data/ChuyenBay.txt`. Các tên khách hàng nhập mới được ghi dưới dạng UTF-8 trong `data/KhachHang.txt` và các tệp vé.
 
 ## Cấu trúc thư mục
 
@@ -164,7 +175,7 @@ QuanLyChuyenBayNoiDia_PRO_CTDL_5/
 
 ## Lưu ý
 
-- Trạng thái chuyến bay trong phiên bản hiện tại được khởi tạo ngẫu nhiên khi chương trình chạy, không đọc trực tiếp giá trị trạng thái cuối dòng trong `ChuyenBay.txt`.
+- Trạng thái chuyến bay được lấy từ cột cuối của `data/ChuyenBay.txt` theo bảng mã ở trên.
 - Vé mẫu có thể được tạo khi khởi tạo dữ liệu chuyến bay.
 - Các vé mới chỉ được lưu bền vững sau khi được duyệt.
 - Khi thoát chương trình, hàm dọn dữ liệu vé có thể xóa các tệp vé trong bộ nhớ phiên làm việc. Vì vậy, trạng thái vé nên được xem là dữ liệu tạm theo phiên chạy.

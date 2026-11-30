@@ -36,6 +36,7 @@ class UI_Menu {
         static void hideCursor();
         static void clearScreen();
         static void showCursor();
+        static void clearLastInput(int count = 1);
 
         static void inLine(std::string kiTu, int size_, std::string backGround, std::string text, std::string align = "center", int valueColor = 7);
         static void printHeader();
@@ -55,47 +56,7 @@ class UI_Menu {
             setColor(7);
         }
     
-        static bool inputPrint_(const std::string& text, std::string& value, bool hideInput = false) {
-            value.clear();
-            setColor(12);
-            std::cout << "| ";
-            setColor(14);
-            std::cout << text <<":"<<"\n";
-            setColor(12); 
-            std::cout<<"| -> ";
-            setColor(7);
-            while (true) {
-                int key = _getch();
-
-                if (key == KEY_ESC) {
-                    std::cout << '\n';
-                    return false; 
-                }
-
-                if (key == 0 || key == 224) {
-                    _getch(); 
-                    continue;
-                }
-
-                if (key == KEY_ENTER) {
-                    std::cout << '\n';
-                    return true;
-                }
-
-                if (key == 8) { 
-                    if (!value.empty()) {
-                        value.pop_back();
-                        std::cout << "\b \b";
-                    }
-                    continue;
-                }
-
-                if (key >= 32 && key <= 126) {
-                    value.push_back(static_cast<char>(key));
-                    std::cout << (hideInput ? '*' : static_cast<char>(key));
-                }
-            }
-        }  
+        static bool inputPrint_(const std::string& text, std::string& value, bool hideInput = false);
         static void printTableDSCB(Tree<ChuyenBay>& dsChuyenBay);
         static void printTableDSKH(const std::vector<Ve>& dsVe_); 
         static void printTable(const std::vector<ChuyenBay*>& danhSach);
@@ -107,6 +68,15 @@ class UI_Menu {
         static void showPopup(const std::string& message, bool isSuccess = true);
         static void showPopup(const std::string& message, PopupType type);
 
+    private:
+        struct InputRegion {
+            COORD promptStart;
+            COORD inputStart;
+            int length;
+            bool positionValid;
+        };
+        static InputRegion lastInput_;
+        static InputRegion previousInput_;
 
 };
 

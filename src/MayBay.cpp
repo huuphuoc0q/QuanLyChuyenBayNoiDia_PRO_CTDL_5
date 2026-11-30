@@ -25,7 +25,8 @@ int MayBay::getSoCho() const{
 
 //Ham xu ly
 void MayBay::xuat() const { 
-    std::cout<<"Ma so hieu: "<<soHieu_<<" - So luong cho ngoi la "<<soCho_<<std::endl;
+    std::cout << "Mã số hiệu: " << soHieu_
+              << " - Số lượng chỗ ngồi là " << soCho_ << std::endl;
 }
 
 // MayBay::~MayBay(){}; 
