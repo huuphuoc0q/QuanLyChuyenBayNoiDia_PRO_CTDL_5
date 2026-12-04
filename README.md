@@ -104,7 +104,7 @@ Chạy chương trình:
 2. Chọn **Xử lý trả vé**.
 3. Nhập mã vé cần trả, hoặc nhập `Y` để trả toàn bộ vé chưa thuộc chuyến bay đã hoàn tất.
 
-Sau khi duyệt hoặc trả vé, dữ liệu được ghi lại vào `data/KhachHang.txt` và thư mục `data/DATA_VE/`.
+Sau khi duyệt hoặc trả vé, chỉ vé của khách hàng thật được ghi vào `data/KhachHang.txt` và thư mục `data/DATA_VE/`. Vé mẫu chỉ tồn tại trong bộ nhớ.
 
 ## Dữ liệu
 
@@ -121,6 +121,8 @@ data/
 
 - `MayBay.txt`: `Mã_máy_bay Số_chỗ_ngồi`
 - `ChuyenBay.txt`: `Mã_chuyến_bay Mã_máy_bay Ngày_giờ Sân_bay_đến Trạng_thái`, trạng thái là số từ `0` đến `3`.
+- `KhachHang.txt`: mỗi dòng lưu `STT Họ_tên CCCD [Mã_vé Mã_chuyến_bay Số_ghế]`; phần trong ngoặc vuông có mặt với khách đã được duyệt vé. Khi khởi động, chương trình đọc khách hàng và khôi phục vé/ghế từ các dòng này.
+- `DATA_VE/`: lưu thông tin chi tiết từng vé; các vé ở đây cũng được nạp khi khởi động nếu chưa có trong `KhachHang.txt`.
 - `Admin.txt`: `Tài_khoản Mật_khẩu`
 
 Mã trạng thái chuyến bay:
@@ -132,7 +134,7 @@ Mã trạng thái chuyến bay:
 | `2` | Hết vé |
 | `3` | Hoàn tất |
 
-Trạng thái được đọc trực tiếp từ cột cuối của `data/ChuyenBay.txt`. Các tên khách hàng nhập mới được ghi dưới dạng UTF-8 trong `data/KhachHang.txt` và các tệp vé.
+Trạng thái được đọc trực tiếp từ cột cuối của `data/ChuyenBay.txt`. Tên khách hàng được lưu dưới dạng UTF-8 trong `data/KhachHang.txt` và các tệp vé. Khi khởi động, chương trình vẫn tạo vé mẫu trong bộ nhớ; dữ liệu vé đã lưu được nạp trước và được ưu tiên nếu trùng ghế hoặc mã vé.
 
 ## Cấu trúc thư mục
 
@@ -176,9 +178,9 @@ QuanLyChuyenBayNoiDia_PRO_CTDL_5/
 ## Lưu ý
 
 - Trạng thái chuyến bay được lấy từ cột cuối của `data/ChuyenBay.txt` theo bảng mã ở trên.
-- Vé mẫu có thể được tạo khi khởi tạo dữ liệu chuyến bay.
+- Khách hàng và vé đã duyệt được nạp lại từ `data/KhachHang.txt` khi chương trình khởi động; vé mẫu vẫn được tạo ngầm trong code cho các ghế còn trống.
 - Các vé mới chỉ được lưu bền vững sau khi được duyệt.
-- Khi thoát chương trình, hàm dọn dữ liệu vé có thể xóa các tệp vé trong bộ nhớ phiên làm việc. Vì vậy, trạng thái vé nên được xem là dữ liệu tạm theo phiên chạy.
+- Vé đã duyệt được lưu trong `data/KhachHang.txt` và `data/DATA_VE/`, rồi nạp lại khi chương trình khởi động.
 - Thống kê chỉ phản ánh dữ liệu hiện có trong bộ nhớ của phiên chạy hiện tại.
 
 ## Công nghệ sử dụng

@@ -102,9 +102,6 @@ void datVe(int& idx_, MayBay* dsMayBay,int& sizeDSMayBay, Tree<ChuyenBay>& dsChu
         int numGhe = UI_Menu::selectSeatInteractive(cbUserChon_->getMB()->getSoCho(), cbUserChon_->getDSGheTrong(), cbUserChon_->getMaCB());
         if (numGhe < 0) continue;
 
-        //Kiem tra da het ghe hay chua
-        if(cbUserChon_->getSoLuongGheTrong() == 0) cbUserChon_->setStatus(2);
-
         //Nhap thong tin khachhang - khoi tao ve:
         std::string nameKH_ = "";
         std::string cmndKH_ = "";
@@ -130,6 +127,7 @@ void datVe(int& idx_, MayBay* dsMayBay,int& sizeDSMayBay, Tree<ChuyenBay>& dsChu
 
         if (tmpDSVe_.push_back(veKH_)) {
             cbUserChon_->xoaGheTrong(numGhe); 
+            if (cbUserChon_->dayVe()) cbUserChon_->setStatus(2);
             UI_Menu::showPopup("Đặt vé thành công. Vé đang chờ duyệt!", true);
         }
         else {
@@ -161,7 +159,7 @@ void xuLyDatVe(LinkedList<Ve>& tmpDSVe_, std::vector<Ve>& dsVe_){
 
         auto approveTicket = [&](const Ve& ticket) {
             ChuyenBay* flight = ticket.getCB();
-            if (flight->getStatus() != 1) {
+            if (flight->getStatus() != 1 && flight->getStatus() != 2) {
                 rejectedCount++;
                 return;
             }
@@ -383,12 +381,25 @@ int main(){
 
     int sizeDSMayBay_ = 0;
     int sizeDSChuyenBay_ = 0;
+    int sizeKhachHang_ = 0;
+    std::vector<KhachHang> dsKhachHang_;
 
     FileStore::loadMayBay(dsMayBay, sizeDSMayBay_); 
     FileStore::loadChuyenBay(dsChuyenBay, sizeDSChuyenBay_, dsMayBay, sizeDSMayBay_); 
+    FileStore::loadKhachHang(dsKhachHang_, sizeKhachHang_);
+    FileStore::loadVe(dsChuyenBay, dsKhachHang_, dsVe_);
+
+    int cnt = 0;
+    for (std::size_t i = 0; i < dsKhachHang_.size(); ++i) {
+        if (dsKhachHang_[i].getStt() > cnt) cnt = dsKhachHang_[i].getStt();
+    }
+    for (std::size_t i = 0; i < dsVe_.size(); ++i) {
+        if (dsVe_[i].isSample()) continue;
+        const int customerId = dsVe_[i].getKhachHang().getStt();
+        if (customerId > cnt) cnt = customerId;
+    }
 
     std::string q = "";
-    int cnt = 0;
     while(true){
         std::system("cls");
         UI_Menu::printHeader(); 

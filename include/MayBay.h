@@ -11,16 +11,15 @@ class MayBay{
         int soCho_; 
         int soCB_;
     public: 
-        //constructor - Minh Tien
+        //constructor
         MayBay(); 
         MayBay(const std::string& soHieu_, const int& soCho_); 
 
-        //Getter, setter -  Mong Tien
+        //Getter, setter 
         std::string getSoHieu() const; 
         int getSoCho() const; 
 
         void xuat() const; 
-
 }; 
 
 #endif

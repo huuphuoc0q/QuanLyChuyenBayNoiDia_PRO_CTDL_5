@@ -16,6 +16,8 @@ namespace FileStore {
     void loadMayBay(MayBay* dsMayBay, int& sizeMayBay_) ;
     void loadChuyenBay(Tree<ChuyenBay>& dsChuyenBay, int& sizeDSChuyenBay, MayBay* &dsMayBay, int& sizeDSMayBay);
     void loadKhachHang( std::vector<KhachHang>& dsKhachHang, int& sizeKhachHang_);
+    void loadVe(Tree<ChuyenBay>& dsChuyenBay, const std::vector<KhachHang>& dsKhachHang,
+                std::vector<Ve>& dsVe);
 
     void luuThongTinKH(const std::vector<Ve>& dsVe_);  
     void luuVe(std::vector<Ve>& dsVe);

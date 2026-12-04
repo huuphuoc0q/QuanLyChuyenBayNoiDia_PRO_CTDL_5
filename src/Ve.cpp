@@ -7,13 +7,16 @@ Ve::Ve(){
     cb_ = nullptr;
     soGhe_ = -1; 
     khachHang_ = KhachHang(); 
+    isSample_ = false;
 }
-Ve::Ve(std::string maVe, std::string maChuyenBay,ChuyenBay* cb, int soGhe, KhachHang khachHang){
+Ve::Ve(std::string maVe, std::string maChuyenBay, ChuyenBay* cb, int soGhe,
+       KhachHang khachHang, bool isSample){
     maVe_ = maVe;
     maChuyenBay_ = maChuyenBay;
     cb_ = cb; 
     soGhe_ = soGhe; 
     khachHang_ = khachHang; 
+    isSample_ = isSample;
 } 
 
 //Getter/ Setter - Mong Tien
@@ -31,6 +34,9 @@ std::string Ve::getMaCB() const {
 }
 ChuyenBay* Ve::getCB() const {
     return cb_; 
+}
+bool Ve::isSample() const {
+    return isSample_;
 }
 
 //Xuat xu ly

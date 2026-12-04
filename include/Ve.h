@@ -14,10 +14,12 @@ class Ve {
         KhachHang khachHang_; 
         ChuyenBay* cb_; 
         int soGhe_; 
+        bool isSample_;
     public: 
         //Constructor 
         Ve(); 
-        Ve(std::string maVe, std::string maChuyenBay, ChuyenBay* cb_, int soGhe, KhachHang khachHang); 
+        Ve(std::string maVe, std::string maChuyenBay, ChuyenBay* cb_, int soGhe,
+           KhachHang khachHang, bool isSample = false);
 
         //Getter/ Setter
         std::string getMaVe() const; 
@@ -25,6 +27,7 @@ class Ve {
         int getSoGhe() const; 
         std::string getMaCB() const; 
         ChuyenBay* getCB() const; 
+        bool isSample() const;
 
         //Xuat thong tin ve
         void xuat() const; 
